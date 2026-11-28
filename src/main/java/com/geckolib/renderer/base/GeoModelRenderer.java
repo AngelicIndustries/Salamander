@@ -5,6 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Predicate;
 
+import net.minecraft.client.Minecraft;
+
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
@@ -24,12 +26,15 @@ import com.geckolib.cache.model.GeoVertex;
 import com.geckolib.cache.model.cuboid.CuboidGeoBone;
 import com.geckolib.cache.model.cuboid.GeoCube;
 
+import cpw.mods.fml.common.FMLCommonHandler;
+
 /** CPU-side hierarchical model transformation and vertex emission. */
 public final class GeoModelRenderer {
 
     private static final float MODEL_SCALE = 1 / 16f;
     private static final float NORMAL_EPSILON = 1.0E-8f;
-    private static final FloatBuffer MODELVIEW = BufferUtils.createFloatBuffer(16);
+    // Created on first use: a static initializer would need LWJGL, which dedicated servers and tests lack
+    private static FloatBuffer modelView;
 
     private GeoModelRenderer() {}
 
@@ -51,14 +56,32 @@ public final class GeoModelRenderer {
         }
     }
 
-    /** The OpenGL modelview the vertices are drawn with, or null without a GL context, as in tests. */
+    /** The OpenGL modelview the vertices are drawn with, or null off the render thread, as on servers and in tests. */
     private static Matrix4f currentModelView() {
+        if (!onRenderThread()) return null;
         try {
-            MODELVIEW.clear();
-            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, MODELVIEW);
-            return new Matrix4f(MODELVIEW);
+            if (modelView == null) modelView = BufferUtils.createFloatBuffer(16);
+            modelView.clear();
+            GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, modelView);
+            return new Matrix4f(modelView);
         } catch (RuntimeException | LinkageError e) {
             return null;
+        }
+    }
+
+    /**
+     * Only the client's main thread has a GL context. LWJGL 3 aborts the JVM when another thread calls GL, as the
+     * integrated server would when a mod poses a model for collisions.
+     */
+    private static boolean onRenderThread() {
+        try {
+            return FMLCommonHandler.instance()
+                .getSide()
+                .isClient()
+                && Minecraft.getMinecraft()
+                    .func_152345_ab();
+        } catch (RuntimeException | LinkageError e) {
+            return false;
         }
     }
 
