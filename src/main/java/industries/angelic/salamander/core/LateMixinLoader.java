@@ -63,6 +63,7 @@ public class LateMixinLoader implements ILateMixinLoader {
             if (loadedMods.contains("aether_legacy")) {
                 mixins.add("aether.MixinAetherItemRenderer");
                 mixins.add("aether.MixinPlayerAetherRenderer");
+                if (!aetherFixesItself()) mixins.add("aether.MixinPlayerAetherRendererFixes");
             }
             if (loadedMods.contains("ears") || loadedMods.contains("foamfix"))
                 mixins.add("ears.MixinLayerEarsDelegate");
@@ -72,5 +73,14 @@ public class LateMixinLoader implements ILateMixinLoader {
             if (loadedMods.contains("SmartRender")) mixins.add("smartrender.MixinSmartRenderModelPlayer");
         }
         return mixins;
+    }
+
+    /**
+     * Whether the Aether fixes its accessory drawing bugs itself, as the Angelic Industries fork of Aether Legacy
+     * Departure does. Looks its list of fixes up as a file, so no Aether class loads before the mixins apply.
+     */
+    private static boolean aetherFixesItself() {
+        return net.minecraft.launchwrapper.Launch.classLoader
+            .getResource("com/gildedgames/the_aether/api/AetherFixes.class") != null;
     }
 }
