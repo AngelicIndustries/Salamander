@@ -5,6 +5,7 @@ import java.lang.reflect.Method;
 
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.item.ItemStack;
+import net.minecraft.launchwrapper.Launch;
 import net.minecraft.util.ResourceLocation;
 
 import cpw.mods.fml.common.Loader;
@@ -21,6 +22,9 @@ public final class AetherAccessories {
 
     private static final String API = "com.gildedgames.the_aether.api.";
     private static final boolean LOADED = Loader.isModLoaded("aether_legacy");
+    /** Builds that list their fixes in AetherFixes fit the first-person gloves to the arm, slim ones too. */
+    private static final boolean FITTED_GLOVES = LOADED
+        && Launch.classLoader.getResource("com/gildedgames/the_aether/api/AetherFixes.class") != null;
     private static boolean resolved;
     private static boolean failed;
     private static Method player;
@@ -39,6 +43,11 @@ public final class AetherAccessories {
 
     public static ItemStack pendant(EntityPlayer wearer) {
         return worn(wearer, false);
+    }
+
+    /** Whether the Aether draws gloves on this first-person arm, fitted to it, so they cover its sleeve. */
+    public static boolean fittedGloves(EntityPlayer wearer) {
+        return FITTED_GLOVES && gloves(wearer) != null;
     }
 
     /** The texture the Aether draws a worn accessory with. */

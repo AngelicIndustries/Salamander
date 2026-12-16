@@ -21,10 +21,12 @@ import industries.angelic.salamander.api.skin.DrawKind;
 import industries.angelic.salamander.api.skin.LayerDraw;
 import industries.angelic.salamander.api.skin.PlayerSkins;
 import industries.angelic.salamander.api.skin.SkinLayers;
+import industries.angelic.salamander.compat.aether.AetherAccessories;
 import industries.angelic.salamander.compat.avaritia.AvaritiaOverlay;
 import industries.angelic.salamander.compat.ears.EarsDetect;
 import industries.angelic.salamander.compat.smartmoving.SmartRenderModels;
 import industries.angelic.salamander.compat.wallgrab.WallGrabCompat;
+import industries.angelic.salamander.skin.layers.LayerDraws;
 import industries.angelic.salamander.skin.model.ModelPlayer;
 
 /**
@@ -89,6 +91,7 @@ public class MixinRenderPlayerModel {
         }
         model.setSlim(PlayerSkins.slim(client));
         try (LayerDraw draw = SkinLayers.begin(client, DrawKind.FIRST_PERSON, 0.0625F)) {
+            if (AetherAccessories.fittedGloves(client)) LayerDraws.gloved(draw);
             original.call(player);
             if (!draw.suppressed()) {
                 // What draws at the end of the arm (Aether gloves, GeckoLib armor) leaves its own texture bound.
