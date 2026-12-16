@@ -22,9 +22,9 @@ public final class AetherAccessories {
 
     private static final String API = "com.gildedgames.the_aether.api.";
     private static final boolean LOADED = Loader.isModLoaded("aether_legacy");
-    /** Builds that list their fixes in AetherFixes fit the first-person gloves to the arm, slim ones too. */
+    /** Builds with AetherFixes.FittedGloves fit the first-person gloves to the arm, slim ones too. */
     private static final boolean FITTED_GLOVES = LOADED
-        && Launch.classLoader.getResource("com/gildedgames/the_aether/api/AetherFixes.class") != null;
+        && Launch.classLoader.getResource("com/gildedgames/the_aether/api/AetherFixes$FittedGloves.class") != null;
     private static boolean resolved;
     private static boolean failed;
     private static Method player;
