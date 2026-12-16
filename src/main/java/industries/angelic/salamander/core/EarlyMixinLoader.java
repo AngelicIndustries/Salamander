@@ -40,6 +40,8 @@ public class EarlyMixinLoader implements IEarlyMixinLoader, IFMLLoadingPlugin {
             mixins.add("minecraft.client.renderer.MixinImageBufferDownloadCem");
             mixins.add("minecraft.client.renderer.MixinThreadDownloadImageDataCem");
             mixins.add("minecraft.client.renderer.texture.MixinDynamicTextureCem");
+            // The default skin in the 64x64 layout of the model and the downloaded skins.
+            mixins.add("minecraft.client.renderer.texture.MixinSimpleTextureDefaultSkin");
             mixins.add("minecraft.client.resources.MixinSkinManagerCem");
             // Accessors other code shares.
             mixins.add("minecraft.client.AccessorMinecraft");
