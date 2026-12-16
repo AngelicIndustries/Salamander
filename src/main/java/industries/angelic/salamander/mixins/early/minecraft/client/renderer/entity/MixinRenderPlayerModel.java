@@ -1,5 +1,6 @@
 package industries.angelic.salamander.mixins.early.minecraft.client.renderer.entity;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.entity.AbstractClientPlayer;
 import net.minecraft.client.model.ModelBiped;
 import net.minecraft.client.renderer.entity.RenderPlayer;
@@ -89,7 +90,13 @@ public class MixinRenderPlayerModel {
         model.setSlim(PlayerSkins.slim(client));
         try (LayerDraw draw = SkinLayers.begin(client, DrawKind.FIRST_PERSON, 0.0625F)) {
             original.call(player);
-            if (!draw.suppressed()) model.drawFirstPersonSleeve(draw, 0.0625F);
+            if (!draw.suppressed()) {
+                // What draws at the end of the arm (Aether gloves, GeckoLib armor) leaves its own texture bound.
+                Minecraft.getMinecraft()
+                    .getTextureManager()
+                    .bindTexture(client.getLocationSkin());
+                model.drawFirstPersonSleeve(draw, 0.0625F);
+            }
         }
         // ArmoredArms can draw another arm pass inside original; its early arm hook is too soon for the shimmer.
         AvaritiaOverlay.firstPerson(player, model.bipedRightArm, true);

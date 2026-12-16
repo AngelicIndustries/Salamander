@@ -61,7 +61,9 @@ public class LateMixinLoader implements ILateMixinLoader {
                 mixins.add("etfuturum.MixinModelElytraBody");
             }
             if (loadedMods.contains("aether_legacy")) {
-                mixins.add("aether.MixinAetherItemRenderer");
+                // Aether forks that draw gloves from a RenderPlayer mixin have no AetherItemRenderer.
+                if (hasClass("com/gildedgames/the_aether/client/renders/AetherItemRenderer.class"))
+                    mixins.add("aether.MixinAetherItemRenderer");
                 mixins.add("aether.MixinPlayerAetherRenderer");
                 if (!aetherFixesItself()) mixins.add("aether.MixinPlayerAetherRendererFixes");
             }
@@ -80,7 +82,10 @@ public class LateMixinLoader implements ILateMixinLoader {
      * Departure does. Looks its list of fixes up as a file, so no Aether class loads before the mixins apply.
      */
     private static boolean aetherFixesItself() {
-        return net.minecraft.launchwrapper.Launch.classLoader
-            .getResource("com/gildedgames/the_aether/api/AetherFixes.class") != null;
+        return hasClass("com/gildedgames/the_aether/api/AetherFixes.class");
+    }
+
+    private static boolean hasClass(String path) {
+        return net.minecraft.launchwrapper.Launch.classLoader.getResource(path) != null;
     }
 }
