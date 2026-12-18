@@ -1,5 +1,6 @@
 package com.geckolib.renderer.base;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
@@ -119,6 +120,68 @@ public class GeoModelRendererTest {
             assertTrue(Float.isFinite(vertex.normalX));
             assertTrue(Float.isFinite(vertex.normalY));
         }
+    }
+
+    @Test
+    public void flatCutoutFillsHolesWithReverseArtAtIdenticalDepth() {
+        GeoQuad front = new GeoQuad(
+            new GeoVertex[] { corner(0, 0, 0), corner(1, 0, 1), corner(1, 1, 2), corner(0, 1, 3) },
+            0,
+            0,
+            1,
+            ForgeDirection.SOUTH);
+        GeoQuad back = new GeoQuad(
+            new GeoVertex[] { corner(1, 0, 5), corner(0, 0, 4), corner(0, 1, 7), corner(1, 1, 6) },
+            0,
+            0,
+            -1,
+            ForgeDirection.NORTH);
+        GeoCube plane = new GeoCube(
+            new GeoQuad[] { front, null, back },
+            GeoVector.ZERO,
+            GeoVector.ZERO,
+            new GeoVector(16, 16, 0));
+        for (int side : new int[] { -1, 1 }) {
+            Matrix4f view = new Matrix4f().translation(0, 0, -5);
+            if (side < 0) view.rotateY((float) Math.PI);
+            List<float[]> cutout = draw(plane, view, true);
+            List<float[]> blended = draw(plane, view, false);
+            assertEquals(8, cutout.size());
+            assertEquals(4, blended.size());
+            for (int i = 0; i < 4; i++) {
+                float[] under = cutout.get(i), top = cutout.get(i + 4);
+                assertArrayEquals(blended.get(i), top, 0);
+                // Both quads use the same corner sequence and the visible side's lighting.
+                for (int j = 0; j < 6; j++) assertEquals(top[j], under[j], 0);
+                assertEquals(side, top[5], 0);
+                assertEquals(side * 4, under[6] - top[6], 0);
+            }
+        }
+        // Off-thread model queries must still see the original geometry.
+        assertEquals(8, draw(plane, null, false).size());
+        GeoCube single = new GeoCube(new GeoQuad[] { back }, GeoVector.ZERO, GeoVector.ZERO, plane.size());
+        List<float[]> reverse = draw(single, new Matrix4f().translation(0, 0, -5), true);
+        assertEquals(4, reverse.size());
+        assertEquals(1, reverse.get(0)[5], 0);
+    }
+
+    private static GeoVertex corner(int x, int y, int u) {
+        return new GeoVertex(x, y, 0, u, 0);
+    }
+
+    private static List<float[]> draw(GeoCube cube, Matrix4f view, boolean cutout) {
+        List<float[]> vertices = new ArrayList<>();
+        GeoModelRenderer.renderCube(
+            cube,
+            new Matrix4f(),
+            view,
+            cutout,
+            (x, y, z, u, v, nx, ny, nz, r, g, b, a) -> vertices.add(new float[] { x, y, z, nx, ny, nz, u, v }),
+            1,
+            1,
+            1,
+            1);
+        return vertices;
     }
 
     @Test
