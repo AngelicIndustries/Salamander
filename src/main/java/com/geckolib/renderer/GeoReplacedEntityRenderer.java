@@ -153,6 +153,13 @@ public class GeoReplacedEntityRenderer<T extends GeoReplacedEntity, E extends En
         return this.model.getTextureResource(this.animatable);
     }
 
+    /** Replaced vanilla mobs keep their vanilla renderer's name rule; see GeoEntityRenderer. */
+    @Override
+    protected boolean func_110813_b(EntityLivingBase entity) {
+        return super.func_110813_b(entity)
+            && GeoEntityRenderer.isMobNameVisible(entity, this.renderManager.field_147941_i);
+    }
+
     @Override
     protected final void preRenderCallback(EntityLivingBase entity, float partialTicks) {
         scaleModelForRender(this.animatable, cast(entity), partialTicks, this.scaleWidth, this.scaleHeight);

@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.ModelBase;
 import net.minecraft.client.renderer.entity.RendererLivingEntity;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.util.MathHelper;
 import net.minecraft.util.ResourceLocation;
@@ -114,6 +115,22 @@ public class GeoEntityRenderer<T extends EntityLivingBase & GeoAnimatable> exten
     @Override
     public ResourceLocation getEntityTexture(Entity entity) {
         return this.model.getTextureResource(cast(entity));
+    }
+
+    @Override
+    protected boolean func_110813_b(EntityLivingBase entity) {
+        return super.func_110813_b(entity) && isMobNameVisible(entity, this.renderManager.field_147941_i);
+    }
+
+    /**
+     * RendererLivingEntity shows every entity's name, as it does for players. Mobs follow RenderLiving's rule
+     * instead: only a custom name, shown while the mob is looked at unless it asks for its name to always show.
+     */
+    static boolean isMobNameVisible(EntityLivingBase entity, Entity pointedAt) {
+        if (!(entity instanceof EntityLiving)) return true;
+
+        EntityLiving mob = (EntityLiving) entity;
+        return mob.getAlwaysRenderNameTagForRender() || mob.hasCustomNameTag() && mob == pointedAt;
     }
 
     @Override
