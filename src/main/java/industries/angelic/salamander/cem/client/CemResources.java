@@ -56,6 +56,15 @@ public final class CemResources implements IResourceManagerReloadListener {
         return -1;
     }
 
+    static boolean isUserPack(int priority) {
+        return priority >= 0 && isUserPack(packs.get(priority));
+    }
+
+    private static boolean isUserPack(IResourcePack pack) {
+        return pack instanceof AbstractResourcePack && !(pack instanceof cpw.mods.fml.client.FMLFileResourcePack)
+            && !(pack instanceof cpw.mods.fml.client.FMLFolderResourcePack);
+    }
+
     public static final CemResources INSTANCE = new CemResources();
     private IResourceManager manager;
     private String suffix;
@@ -83,9 +92,7 @@ public final class CemResources implements IResourceManagerReloadListener {
     private static boolean hasModels(IResourcePack pack) {
         if (pack instanceof DefaultResourcePack) return false;
         // A mod's own jar answers for its CEM folders: listing every mod's jar on each reload would be slow.
-        if (pack instanceof cpw.mods.fml.client.FMLFileResourcePack
-            || pack instanceof cpw.mods.fml.client.FMLFolderResourcePack
-            || !(pack instanceof AbstractResourcePack)) return servesModelFolders(pack);
+        if (!isUserPack(pack)) return servesModelFolders(pack);
         File root = ((AccessorAbstractResourcePack) pack).salamander$getResourcePackFile();
         if (root == null) return true;
         if (root.isDirectory()) {

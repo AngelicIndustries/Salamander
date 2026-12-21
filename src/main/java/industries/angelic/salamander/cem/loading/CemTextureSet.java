@@ -19,6 +19,10 @@ public final class CemTextureSet {
 
         int priority(ResourceLocation location);
 
+        default boolean isUserPack(int priority) {
+            return false;
+        }
+
         Properties properties(ResourceLocation location) throws IOException;
     }
 
@@ -63,7 +67,7 @@ public final class CemTextureSet {
                 ResourceLocation second = variant(directory, 2);
                 int rank = Math.max(
                     resources.exists(properties) ? resources.priority(properties) : Integer.MIN_VALUE,
-                    resources.exists(second) ? resources.priority(second) : Integer.MIN_VALUE);
+                    variantPriority(second, resources, false));
                 int directRank = rank;
                 for (ResourceLocation parent : parents(directory)) {
                     ResourceLocation inherited = properties(parent);
@@ -99,7 +103,9 @@ public final class CemTextureSet {
             if (inherited != null) rules = new CemRules(resources.properties(inherited), true);
         }
         int count = 1;
-        if (rules == null) while (count < 4096 && resources.exists(variant(selected, count + 1))) count++;
+        if (rules == null)
+            while (count < 4096 && variantPriority(variant(selected, count + 1), resources, false) != Integer.MIN_VALUE)
+                count++;
         if (!resources.exists(base)) base = original;
         return new CemTextureSet(base, selected, rules, count, resources, bases);
     }
@@ -126,13 +132,25 @@ public final class CemTextureSet {
         ResourceLocation fallback = base;
         for (ResourceLocation candidate : bases) for (ResourceLocation location : directories(candidate)) {
             ResourceLocation variant = variant(location, index);
-            if (resources.exists(variant) && resources.priority(variant) >= highest
-                && (fallback.equals(base) || resources.priority(variant) > highest)) {
+            int rank = variantPriority(variant, resources, rules != null);
+            if (rank >= highest && (fallback.equals(base) || rank > highest)) {
                 fallback = variant;
-                highest = resources.priority(variant);
+                highest = rank;
             }
         }
         return fallback;
+    }
+
+    private static int variantPriority(ResourceLocation variant, Resources resources, boolean explicit) {
+        if (!resources.exists(variant)) return Integer.MIN_VALUE;
+        int rank = resources.priority(variant);
+        // A mod can bind numbered textures for separate model parts, as Thaumcraft does for its table and scroll.
+        if (!explicit && !variant.getResourceDomain()
+            .equals("minecraft")
+            && variant.getResourcePath()
+                .startsWith("textures/")
+            && !resources.isUserPack(rank)) return Integer.MIN_VALUE;
+        return rank;
     }
 
     public static ResourceLocation variant(ResourceLocation base, int index) {

@@ -56,6 +56,11 @@ public final class CemRandomTextures {
             }
 
             @Override
+            public boolean isUserPack(int priority) {
+                return CemResources.isUserPack(priority);
+            }
+
+            @Override
             public Properties properties(ResourceLocation location) throws IOException {
                 try (InputStream stream = manager.getResource(location)
                     .getInputStream()) {

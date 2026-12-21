@@ -76,6 +76,33 @@ public class CemTextureSetTest {
     }
 
     @Test
+    public void bundledModelPartsAreNotVariantsEvenWithAnInheritedChoice() throws Exception {
+        ResourceLocation table = id("thaumcraft:textures/models/restable.png");
+        Resources resources = new Resources().add(table.toString(), 0)
+            .add("thaumcraft:textures/models/restable2.png", 0);
+        CemTextureSet set = CemTextureSet.load(Collections.singletonList(table), resources);
+        assertTrue(set.plain());
+        assertEquals(table, set.texture(set.select(new Facts(1), null)));
+        assertEquals(table, set.texture(new CemRules.Selection(2, 1)));
+    }
+
+    @Test
+    public void explicitRulesCanSelectBundledPartsAndPacksCanAddNumberedTextures() throws Exception {
+        ResourceLocation table = id("thaumcraft:textures/models/restable.png");
+        ResourceLocation second = id("thaumcraft:textures/models/restable2.png");
+        Resources resources = new Resources().add(table.toString(), 0)
+            .add(second.toString(), 0)
+            .rules("thaumcraft:optifine/random/models/restable.properties", 1, "textures.1=2\n");
+        CemTextureSet set = CemTextureSet.load(Collections.singletonList(table), resources);
+        assertEquals(second, set.texture(set.select(new Facts(0), null)));
+
+        resources = new Resources().add(table.toString(), 0)
+            .add(second.toString(), 1);
+        set = CemTextureSet.load(Collections.singletonList(table), resources);
+        assertEquals(second, set.texture(set.select(new Facts(1), null)));
+    }
+
+    @Test
     public void directoryPreferenceAndModNamespaceArePreserved() throws Exception {
         ResourceLocation bee = new ResourceLocation("etfuturum", "textures/entity/bee/bee.png");
         Resources resources = new Resources().add(bee.toString(), 0)
@@ -276,6 +303,11 @@ public class CemTextureSetTest {
         @Override
         public int priority(ResourceLocation location) {
             return ranks.getOrDefault(location, -1);
+        }
+
+        @Override
+        public boolean isUserPack(int priority) {
+            return priority > 0;
         }
 
         @Override
