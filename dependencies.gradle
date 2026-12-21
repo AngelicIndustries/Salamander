@@ -35,7 +35,7 @@
  */
 dependencies {
     // Supply a local Wawel Auth development jar with -PwawelAuthJar, e.g. a build with an unpublished skin API.
-    def wawelAuthDependency = "industries.angelic.wawelauth:WawelAuth:1.0.6:dev"
+    def wawelAuthDependency = "industries.angelic.wawelauth:WawelAuth:1.0.7:dev"
     if (project.hasProperty("wawelAuthJar")) {
         def wawelAuthJar = file(project.property("wawelAuthJar"))
         if (!wawelAuthJar.isFile()) {
@@ -45,10 +45,10 @@ dependencies {
     }
 
     // Pure runtime
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Hodgepodge:2.8.24:dev")
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.32-GTNH:dev")
-    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.54:dev")
-    runtimeOnlyNonPublishable("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.9-GTNH:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Hodgepodge:2.8.28:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:NotEnoughItems:2.9.35-GTNH:dev")
+    runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.59:dev")
+    runtimeOnlyNonPublishable("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.10-GTNH:dev")
     runtimeOnlyNonPublishable(rfg.deobf("maven.modrinth:bugtorch:1.3.1"))
     runtimeOnlyNonPublishable(rfg.deobf("curse.maven:catalogue-vintage-1465746:8384975")) // 1.0.8-1.7.10
     runtimeOnlyNonPublishable(wawelAuthDependency)
@@ -59,14 +59,14 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:ModularUI2:2.4.7-1.7.10:dev") // WawelAuth UI
 
     // Compile + runtime
-    api("com.github.GTNewHorizons:GTNHLib:0.12.18:dev")
+    api("com.github.GTNewHorizons:GTNHLib:0.12.21:dev")
 
     // Optional integrations under development
-    compileOnly("com.github.GTNewHorizons:Angelica:2.2.54:dev") // See-through skins under shaders
-    compileOnly("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.9-GTNH:dev") // Fancy player heads
+    compileOnly("com.github.GTNewHorizons:Angelica:2.2.59:dev") // See-through skins under shaders
+    compileOnly("ganymedes01.etfuturum:Et-Futurum-Requiem:2.7.10-GTNH:dev") // Fancy player heads
     compileOnly("com.github.GTNewHorizons:Botania:1.14.5-GTNH:dev") // Gaia Guardian player model
     compileOnly(wawelAuthDependency) // Skin info: textures, arms, part toggles
-    compileOnly("com.github.GTNewHorizons:Backhand:1.9.0:dev") // Off hand for EMF variables and nbt()
+    compileOnly("com.github.GTNewHorizons:Backhand:1.9.2:dev") // Off hand for EMF variables and nbt()
 
     // Test
     testImplementation("junit:junit:4.13.2")
