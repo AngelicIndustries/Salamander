@@ -11,6 +11,7 @@ import com.geckolib.renderer.base.RenderPassInfo;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import industries.angelic.salamander.compat.angelica.AngelicaShaders;
 
 /** Full-bright additive layer using GeckoLib 5's {@code _glowmask.png} texture convention. */
 @SideOnly(Side.CLIENT)
@@ -38,14 +39,20 @@ public class AutoGlowingGeoLayer<T extends GeoAnimatable> extends TextureLayerGe
 
     @Override
     public void render(RenderPassInfo<T> renderPassInfo) {
+        boolean emissive = !shouldRespectWorldLighting(renderPassInfo.animatable());
+        if (emissive && AngelicaShaders.shadowPass()) return;
         GL11.glEnable(GL11.GL_BLEND);
         GL11.glDisable(GL11.GL_ALPHA_TEST);
         GL11.glBlendFunc(GL11.GL_ONE, GL11.GL_ONE);
         GL11.glDepthMask(false);
 
-        if (!shouldRespectWorldLighting(renderPassInfo.animatable()))
-            OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
+        if (emissive) OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 240, 240);
 
-        renderPassInfo.reRender(getTextureResource(renderPassInfo.animatable()), 1, 1, 1, 1);
+        boolean eyes = emissive && AngelicaShaders.beginEyes();
+        try {
+            renderPassInfo.reRender(getTextureResource(renderPassInfo.animatable()), 1, 1, 1, 1);
+        } finally {
+            if (eyes) AngelicaShaders.endEyes();
+        }
     }
 }

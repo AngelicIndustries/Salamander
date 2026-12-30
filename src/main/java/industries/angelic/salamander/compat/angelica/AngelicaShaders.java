@@ -1,5 +1,6 @@
 package industries.angelic.salamander.compat.angelica;
 
+import net.coderbot.iris.gbuffer_overrides.matching.SpecialCondition;
 import net.coderbot.iris.layer.GbufferPrograms;
 import net.coderbot.iris.uniforms.CapturedRenderingState;
 import net.coderbot.iris.uniforms.EntityIdHelper;
@@ -12,7 +13,8 @@ import cpw.mods.fml.relauncher.SideOnly;
 import industries.angelic.salamander.Salamander;
 
 /**
- * Angelica's shader pipeline, for see-through skins. Held see-through texels are drawn after the translucent terrain,
+ * Angelica's shader pipeline for glow layers and see-through skins. Held see-through texels are drawn after the
+ * translucent terrain,
  * outside Angelica's entity loop: they get its entities phase back, declared translucent so a shader pack draws them
  * with its translucent entity program, each tagged with its player as Angelica's own deferred entity overlays are.
  * Nothing is split during the shadow pass, whose transforms are the sun's.
@@ -36,6 +38,22 @@ public final class AngelicaShaders {
             broke(error);
             return false;
         }
+    }
+
+    /** Pair a successful push with endEyes in a finally block, even when drawing a layer fails. */
+    public static boolean beginEyes() {
+        if (!inUse()) return false;
+        try {
+            Pipeline.beginEyes();
+            return true;
+        } catch (LinkageError error) {
+            broke(error);
+            return false;
+        }
+    }
+
+    public static void endEyes() {
+        Pipeline.endEyes();
     }
 
     /** Whether the shader pack's shadow map is being drawn. */
@@ -89,7 +107,7 @@ public final class AngelicaShaders {
         if (broken) return;
         broken = true;
         Salamander.LOG
-            .warn("Angelica's shader pipeline could not be reached; see-through skins ignore shader packs", error);
+            .warn("Angelica's shader pipeline could not be reached; custom layers ignore shader packs", error);
     }
 
     /** An open entities phase and the translucency declaration it replaced. */
@@ -113,6 +131,14 @@ public final class AngelicaShaders {
         static boolean shadowPass() {
             return IrisApi.getInstance()
                 .isRenderingShadowPass();
+        }
+
+        static void beginEyes() {
+            GbufferPrograms.setupSpecialRenderCondition(SpecialCondition.ENTITY_EYES);
+        }
+
+        static void endEyes() {
+            GbufferPrograms.teardownSpecialRenderCondition();
         }
 
         static Scope beginEntities() {
