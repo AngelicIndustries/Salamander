@@ -30,6 +30,19 @@ public final class ModelPose {
         return new ModelPose(model, bones);
     }
 
+    public ModelPose copy() {
+        Map<String, BoneSnapshot> copies = new LinkedHashMap<>();
+
+        for (Map.Entry<String, BoneSnapshot> entry : this.bones.entrySet()) {
+            copies.put(
+                entry.getKey(),
+                entry.getValue()
+                    .copy());
+        }
+
+        return new ModelPose(this.model, copies);
+    }
+
     public BakedGeoModel model() {
         return this.model;
     }

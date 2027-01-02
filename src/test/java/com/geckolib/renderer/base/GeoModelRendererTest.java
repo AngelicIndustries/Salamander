@@ -184,6 +184,27 @@ public class GeoModelRendererTest {
     }
 
     @Test
+    public void copiedPoseKeepsTransformsWhenTheOriginalChanges() {
+        BakedGeoModel model = createTransformHierarchy();
+        ModelPose pose = ModelPose.create(model);
+        ModelPose copy = pose.copy();
+
+        pose.get("root")
+            .get()
+            .setTranslation(2, 0, 0)
+            .setAdditionalRotation(0, 1, 0, 1);
+
+        assertEquals(locatorPosition(model, ModelPose.create(model)), locatorPosition(model, copy));
+    }
+
+    private static Vector3f locatorPosition(BakedGeoModel model, ModelPose pose) {
+        return GeoModelRenderer.captureTransforms(model, pose)
+            .getLocator("hand")
+            .get()
+            .modelSpacePosition();
+    }
+
+    @Test
     public void capturesBoneAndLocatorTransformsForOnePose() {
         BakedGeoModel model = createTransformHierarchy();
         ModelPose pose = ModelPose.create(model);

@@ -27,6 +27,8 @@ public final class GeckoLibResources {
     public static final Pattern PREFIX_STRIPPER = Pattern
         .compile("^(?:(?:geckolib/)(?:(?:animations|models)/)?|(?:animations|models|geo)/)");
 
+    private static final int MAX_STRIPPED_PATHS = 4096;
+
     private static final List<LoaderEntry> loaders = new ArrayList<>();
     /** Stripped names by file: renderers look their files up every frame. */
     private static final Map<ResourceLocation, ResourceLocation> strippedPaths = new ConcurrentHashMap<>();
@@ -78,6 +80,7 @@ public final class GeckoLibResources {
         BakedAnimationCache animationCache = new BakedAnimationCache(newAnimations);
 
         caches = new CacheSnapshot(modelCache, animationCache);
+        strippedPaths.clear();
         GeckoLibConstants.LOGGER.info(
             "Loaded {} geometry models and {} animation files from resources",
             modelCache.size(),
@@ -89,6 +92,7 @@ public final class GeckoLibResources {
 
         if (stripped == null) {
             stripped = strip(path);
+            if (strippedPaths.size() >= MAX_STRIPPED_PATHS) strippedPaths.clear();
             strippedPaths.put(path, stripped);
         }
 
