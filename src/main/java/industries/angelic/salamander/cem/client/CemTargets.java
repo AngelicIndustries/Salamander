@@ -30,6 +30,9 @@ import net.minecraft.util.ResourceLocation;
 public final class CemTargets {
 
     private static final Map<String, Function<Object, String>> TARGETS = new LinkedHashMap<>();
+    private static final String[] HORSES = { "horse", "donkey", "mule", "zombie_horse", "skeleton_horse" };
+    private static final String[] HEADS = { "head_skeleton", "head_wither_skeleton", "head_zombie", "head_player",
+        "head_creeper" };
     /** The entity classes Salamander knows itself, each drawn through its own model hooks. */
     private static final java.util.Set<String> BUILT_IN = new java.util.HashSet<>();
     static {
@@ -52,8 +55,7 @@ public final class CemTargets {
         register("net.minecraft.entity.passive.EntityOcelot", o -> ((EntityOcelot) o).isTamed() ? "cat" : "ocelot");
         register(
             "net.minecraft.entity.passive.EntityHorse",
-            o -> new String[] { "horse", "donkey", "mule", "zombie_horse", "skeleton_horse" }[Math
-                .min(4, Math.max(0, ((EntityHorse) o).getHorseType()))]);
+            o -> HORSES[Math.min(4, Math.max(0, ((EntityHorse) o).getHorseType()))]);
         register("net.minecraft.entity.monster.EntityGiantZombie", "giant");
         register("net.minecraft.entity.boss.EntityDragon", "dragon");
         register("net.minecraft.entity.item.EntityBoat", "boat");
@@ -77,8 +79,7 @@ public final class CemTargets {
         register("net.minecraft.tileentity.TileEntityEnchantmentTable", "enchanting_book");
         register(
             "net.minecraft.tileentity.TileEntitySkull",
-            o -> new String[] { "head_skeleton", "head_wither_skeleton", "head_zombie", "head_player",
-                "head_creeper" }[Math.min(4, Math.max(0, ((TileEntitySkull) o).func_145904_a()))]);
+            o -> HEADS[Math.min(4, Math.max(0, ((TileEntitySkull) o).func_145904_a()))]);
         register("ganymedes01.etfuturum.tileentities.TileEntityWoodSign", "sign");
         register("ganymedes01.etfuturum.tileentities.TileEntityBanner", "banner");
         register("ganymedes01.etfuturum.tileentities.TileEntityShulkerBox", "shulker_box");

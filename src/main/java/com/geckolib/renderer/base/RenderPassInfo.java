@@ -31,6 +31,7 @@ public final class RenderPassInfo<T extends GeoAnimatable> {
     private final float green;
     private final float blue;
     private final float alpha;
+    private Matrix4f renderRootMatrix;
     private GeoRenderTransforms transforms;
 
     RenderPassInfo(GeoRenderer<T> renderer, T animatable, BakedGeoModel model, ModelPose pose, float partialTick,
@@ -84,8 +85,11 @@ public final class RenderPassInfo<T extends GeoAnimatable> {
 
     /** Available after all layer pre-render hooks have completed. */
     public GeoRenderTransforms transforms() {
-        if (this.transforms == null)
+        if (this.renderRootMatrix == null)
             throw new IllegalStateException("Render transforms are unavailable during layer pre-render hooks");
+
+        if (this.transforms == null)
+            this.transforms = GeoModelRenderer.captureTransforms(this.model, this.pose, this.renderRootMatrix);
 
         return this.transforms;
     }
@@ -116,15 +120,16 @@ public final class RenderPassInfo<T extends GeoAnimatable> {
         return runAtTransform(transform, renderOperation);
     }
 
+    /** Captures the matrix {@link #transforms()} starts from. Most layers never ask for the transforms. */
     void captureTransforms() {
-        if (this.transforms != null) throw new IllegalStateException("Render transforms have already been captured");
+        if (this.renderRootMatrix != null)
+            throw new IllegalStateException("Render transforms have already been captured");
 
         FloatBuffer modelViewBuffer = MATRIX_BUFFER.get();
 
         modelViewBuffer.clear();
         GL11.glGetFloat(GL11.GL_MODELVIEW_MATRIX, modelViewBuffer);
-        this.transforms = GeoModelRenderer
-            .captureTransforms(this.model, this.pose, new Matrix4f().set(modelViewBuffer));
+        this.renderRootMatrix = new Matrix4f().set(modelViewBuffer);
     }
 
     private static boolean runAtTransform(GeoRenderTransform transform, Runnable renderOperation) {

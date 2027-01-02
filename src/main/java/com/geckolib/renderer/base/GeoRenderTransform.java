@@ -12,9 +12,9 @@ public final class GeoRenderTransform {
     private final Matrix4f renderSpaceMatrix;
 
     GeoRenderTransform(Matrix4f modelSpaceMatrix, Matrix4f geometryMatrix, Matrix4f renderSpaceMatrix) {
-        this.modelSpaceMatrix = new Matrix4f(modelSpaceMatrix);
-        this.geometryMatrix = new Matrix4f(geometryMatrix);
-        this.renderSpaceMatrix = new Matrix4f(renderSpaceMatrix);
+        this.modelSpaceMatrix = modelSpaceMatrix;
+        this.geometryMatrix = geometryMatrix;
+        this.renderSpaceMatrix = renderSpaceMatrix;
     }
 
     /** Matrix positioned at the bone pivot or locator origin, relative to the model root. */

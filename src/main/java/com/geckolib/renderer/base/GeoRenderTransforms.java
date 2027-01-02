@@ -1,7 +1,6 @@
 package com.geckolib.renderer.base;
 
 import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -12,8 +11,8 @@ public final class GeoRenderTransforms {
     private final Map<String, GeoRenderTransform> locators;
 
     GeoRenderTransforms(Map<String, GeoRenderTransform> bones, Map<String, GeoRenderTransform> locators) {
-        this.bones = Collections.unmodifiableMap(new LinkedHashMap<>(bones));
-        this.locators = Collections.unmodifiableMap(new LinkedHashMap<>(locators));
+        this.bones = Collections.unmodifiableMap(bones);
+        this.locators = Collections.unmodifiableMap(locators);
     }
 
     public Optional<GeoRenderTransform> getBone(String name) {

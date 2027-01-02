@@ -14,10 +14,12 @@ public class DataTicket<D> {
 
     private final String id;
     private final Type dataType;
+    private final int hash;
 
     protected DataTicket(String id, Type dataType) {
         this.id = id;
         this.dataType = dataType;
+        this.hash = Objects.hash(id, dataType);
     }
 
     public static <D> DataTicket<D> create(String id, Class<? extends D> objectType) {
@@ -51,7 +53,7 @@ public class DataTicket<D> {
 
     @Override
     public int hashCode() {
-        return Objects.hash(this.id, this.dataType);
+        return this.hash;
     }
 
     @Override

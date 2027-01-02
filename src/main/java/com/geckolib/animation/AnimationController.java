@@ -341,7 +341,7 @@ public class AnimationController<T extends GeoAnimatable> {
 
         Map<String, BoneSnapshot> result = this.transitioning
             ? interpolatePose(this.transitionStartPose, targetPose, getTransitionProgress())
-            : copyPose(targetPose);
+            : targetPose;
 
         this.lastEvaluatedPose = copyPose(result);
 

@@ -19,7 +19,8 @@ public final class BoneSnapshot {
     private float rotX;
     private float rotY;
     private float rotZ;
-    private final Quaternionf additionalRotation = new Quaternionf();
+    /** Null while identity, as for nearly every bone. */
+    private Quaternionf additionalRotation;
     private boolean hidden;
     private boolean childrenHidden;
 
@@ -168,7 +169,7 @@ public final class BoneSnapshot {
 
     /** Copies the additional local rotation; callers never receive the mutable pose value. */
     public Quaternionf getAdditionalRotation(Quaternionf destination) {
-        return destination.set(this.additionalRotation);
+        return this.additionalRotation == null ? destination.identity() : destination.set(this.additionalRotation);
     }
 
     /**
@@ -181,6 +182,7 @@ public final class BoneSnapshot {
             throw new IllegalArgumentException("Additional rotation must be finite and nonzero");
         }
         double inverseLength = 1 / Math.sqrt(lengthSquared);
+        if (this.additionalRotation == null) this.additionalRotation = new Quaternionf();
         this.additionalRotation.set(
             (float) (x * inverseLength),
             (float) (y * inverseLength),
@@ -194,19 +196,25 @@ public final class BoneSnapshot {
     }
 
     public BoneSnapshot resetAdditionalRotation() {
-        this.additionalRotation.identity();
+        this.additionalRotation = null;
         return this;
     }
 
     public boolean hasAdditionalRotation() {
-        return this.additionalRotation.x != 0 || this.additionalRotation.y != 0 || this.additionalRotation.z != 0;
+        return this.additionalRotation != null
+            && (this.additionalRotation.x != 0 || this.additionalRotation.y != 0 || this.additionalRotation.z != 0);
     }
 
     /** Additive order is target * source, so source acts first on column vectors. */
     void applyAdditionalRotation(BoneSnapshot source, boolean additive) {
-        if (additive) this.additionalRotation.mul(source.additionalRotation)
-            .normalize();
-        else this.additionalRotation.set(source.additionalRotation);
+        if (source.additionalRotation == null) {
+            if (!additive) this.additionalRotation = null;
+        } else if (additive && this.additionalRotation != null) {
+            this.additionalRotation.mul(source.additionalRotation)
+                .normalize();
+        } else {
+            this.additionalRotation = new Quaternionf(source.additionalRotation);
+        }
     }
 
     public BoneSnapshot skipRender(boolean shouldSkip) {
@@ -222,11 +230,12 @@ public final class BoneSnapshot {
     }
 
     public BoneSnapshot copy() {
-        return new BoneSnapshot(this.boneName, this.bone).setScale(this.scaleX, this.scaleY, this.scaleZ)
+        BoneSnapshot copy = new BoneSnapshot(this.boneName, this.bone).setScale(this.scaleX, this.scaleY, this.scaleZ)
             .setRotation(this.rotX, this.rotY, this.rotZ)
-            .setAdditionalRotation(this.additionalRotation)
             .setTranslation(this.translateX, this.translateY, this.translateZ)
             .skipRender(this.hidden)
             .skipChildrenRender(this.childrenHidden);
+        copy.applyAdditionalRotation(this, false);
+        return copy;
     }
 }
