@@ -1,7 +1,13 @@
 package industries.angelic.salamander.core;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.Set;
+
+import net.minecraft.launchwrapper.Launch;
+
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.tree.ClassNode;
 
 import com.gtnewhorizon.gtnhmixins.ILateMixinLoader;
 import com.gtnewhorizon.gtnhmixins.LateMixin;
@@ -25,21 +31,21 @@ public class LateMixinLoader implements ILateMixinLoader {
         java.util.List<String> mixins = new java.util.ArrayList<>();
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side()
             .isClient() && industries.angelic.salamander.config.CemConfig.hooks && loadedMods.contains("etfuturum")) {
-            mixins.add("etfuturum.MixinModelFoxCem");
+            if (efrModelHas("ModelFox", "torso")) mixins.add("etfuturum.MixinModelFoxCem");
             mixins.add("etfuturum.MixinFoxRendererCem");
             mixins.add("etfuturum.MixinModelElytraCem");
             mixins.add("etfuturum.MixinBrownMooshroomRendererCem");
             mixins.add("etfuturum.MixinEntityFoxCemInputs");
             mixins.add("etfuturum.MixinEntityBeeCemInputs");
             mixins.add("etfuturum.MixinModelBeeCem");
-            mixins.add("etfuturum.MixinModelRabbitCem");
-            mixins.add("etfuturum.MixinModelEndermiteCem");
+            if (efrModelHas("ModelRabbit", "rabbitBody")) mixins.add("etfuturum.MixinModelRabbitCem");
+            if (efrModelHas("ModelEndermite", "bodyParts")) mixins.add("etfuturum.MixinModelEndermiteCem");
             mixins.add("etfuturum.MixinModelShulkerCem");
-            mixins.add("etfuturum.MixinModelShulkerBulletCem");
-            mixins.add("etfuturum.MixinModelArmorStandCem");
-            mixins.add("etfuturum.MixinModelNewBoatCem");
+            if (efrModelHas("ModelShulkerBullet", "renderer")) mixins.add("etfuturum.MixinModelShulkerBulletCem");
+            if (efrModelHas("ModelArmorStand", "standBase")) mixins.add("etfuturum.MixinModelArmorStandCem");
+            if (efrModelHas("ModelNewBoat", "boatSides")) mixins.add("etfuturum.MixinModelNewBoatCem");
             mixins.add("etfuturum.MixinChestBoatRendererCem");
-            mixins.add("etfuturum.MixinModelBannerCem");
+            if (efrModelHas("ModelBanner", "bannerSlate")) mixins.add("etfuturum.MixinModelBannerCem");
             mixins.add("etfuturum.MixinModelHeadCem");
         }
         if (cpw.mods.fml.relauncher.FMLLaunchHandler.side()
@@ -85,7 +91,21 @@ public class LateMixinLoader implements ILateMixinLoader {
         return hasClass("com/gildedgames/the_aether/api/AetherFixes.class");
     }
 
+    /** Newer GTNH builds of Et Futurum rewrote some models with other parts. Those keep their native look. */
+    private static boolean efrModelHas(String model, String field) {
+        try {
+            byte[] bytes = Launch.classLoader.getClassBytes("ganymedes01.etfuturum.client.model." + model);
+            if (bytes == null) return false;
+            ClassNode node = new ClassNode();
+            new ClassReader(bytes).accept(node, ClassReader.SKIP_CODE);
+            return node.fields.stream()
+                .anyMatch(f -> f.name.equals(field));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private static boolean hasClass(String path) {
-        return net.minecraft.launchwrapper.Launch.classLoader.getResource(path) != null;
+        return Launch.classLoader.getResource(path) != null;
     }
 }
