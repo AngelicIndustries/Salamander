@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,7 +27,11 @@ public final class GeckoLibResources {
     public static final Pattern PREFIX_STRIPPER = Pattern
         .compile("^(?:(?:geckolib/)(?:(?:animations|models)/)?|(?:animations|models|geo)/)");
 
+    private static final int MAX_STRIPPED_PATHS = 4096;
+
     private static final List<LoaderEntry> loaders = new ArrayList<>();
+    /** Stripped names by file: renderers look their files up every frame. */
+    private static final Map<ResourceLocation, ResourceLocation> strippedPaths = new ConcurrentHashMap<>();
     private static volatile CacheSnapshot caches = CacheSnapshot.empty();
 
     static {
@@ -75,6 +80,7 @@ public final class GeckoLibResources {
         BakedAnimationCache animationCache = new BakedAnimationCache(newAnimations);
 
         caches = new CacheSnapshot(modelCache, animationCache);
+        strippedPaths.clear();
         GeckoLibConstants.LOGGER.info(
             "Loaded {} geometry models and {} animation files from resources",
             modelCache.size(),
@@ -82,6 +88,18 @@ public final class GeckoLibResources {
     }
 
     public static ResourceLocation stripPrefixAndSuffix(ResourceLocation path) {
+        ResourceLocation stripped = strippedPaths.get(path);
+
+        if (stripped == null) {
+            stripped = strip(path);
+            if (strippedPaths.size() >= MAX_STRIPPED_PATHS) strippedPaths.clear();
+            strippedPaths.put(path, stripped);
+        }
+
+        return stripped;
+    }
+
+    private static ResourceLocation strip(ResourceLocation path) {
         String original = path.getResourcePath();
         Matcher prefixMatcher = PREFIX_STRIPPER.matcher(original);
         String stripped = prefixMatcher.find() ? original.substring(prefixMatcher.end()) : original;

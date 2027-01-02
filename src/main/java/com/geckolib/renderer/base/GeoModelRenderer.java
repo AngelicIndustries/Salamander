@@ -1,7 +1,9 @@
 package com.geckolib.renderer.base;
 
 import java.nio.FloatBuffer;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -48,15 +50,17 @@ public final class GeoModelRenderer {
         GeoVertexConsumer consumer, float red, float green, float blue, float alpha) {
         if (pose.model() != model) throw new IllegalArgumentException("Model pose belongs to a different baked model");
 
-        Matrix4f identity = new Matrix4f();
         Matrix4f view = currentModelView();
         boolean cutout = view != null && alpha == 1
             && GL11.glIsEnabled(GL11.GL_ALPHA_TEST)
             && !GL11.glIsEnabled(GL11.GL_CULL_FACE)
             && !GL11.glIsEnabled(GL11.GL_BLEND);
 
+        Pass pass = new Pass(view, cutout, boneFilter, consumer, red, green, blue, alpha);
+        Matrix4f root = new Matrix4f();
+
         for (GeoBone bone : model.topLevelBones()) {
-            renderBone(bone, pose, identity, view, cutout, boneFilter, consumer, red, green, blue, alpha);
+            pass.renderBone(bone, pose, root, 0);
         }
     }
 
@@ -106,26 +110,6 @@ public final class GeoModelRenderer {
         }
 
         return new GeoRenderTransforms(bones, locators);
-    }
-
-    private static void renderBone(GeoBone bone, ModelPose pose, Matrix4f parentMatrix, Matrix4f view, boolean cutout,
-        Predicate<GeoBone> boneFilter, GeoVertexConsumer consumer, float red, float green, float blue, float alpha) {
-        BoneSnapshot snapshot = pose.get(bone);
-        Matrix4f boneMatrix = new Matrix4f(parentMatrix);
-
-        transformBone(boneMatrix, bone, snapshot);
-
-        if (boneFilter.test(bone) && !snapshot.isHidden() && bone instanceof CuboidGeoBone) {
-            for (GeoCube cube : ((CuboidGeoBone) bone).cubes()) {
-                renderCube(cube, boneMatrix, view, cutout, consumer, red, green, blue, alpha);
-            }
-        }
-
-        if (!snapshot.areChildrenHidden()) {
-            for (GeoBone child : bone.children()) {
-                renderBone(child, pose, boneMatrix, view, cutout, boneFilter, consumer, red, green, blue, alpha);
-            }
-        }
     }
 
     private static void captureBoneTransforms(GeoBone bone, ModelPose pose, Matrix4f parentMatrix,
@@ -182,89 +166,6 @@ public final class GeoModelRenderer {
         matrix.scale(snapshot.getScaleX(), snapshot.getScaleY(), snapshot.getScaleZ());
     }
 
-    static void renderCube(GeoCube cube, Matrix4f boneMatrix, Matrix4f view, boolean cutout, GeoVertexConsumer consumer,
-        float red, float green, float blue, float alpha) {
-        Matrix4f cubeMatrix = new Matrix4f(boneMatrix);
-        GeoVector pivot = cube.pivot();
-        GeoVector rotation = cube.rotation();
-
-        cubeMatrix.translate(
-            (float) pivot.x() * MODEL_SCALE,
-            (float) pivot.y() * MODEL_SCALE,
-            (float) pivot.z() * MODEL_SCALE);
-        cubeMatrix.rotateZ((float) rotation.z());
-        cubeMatrix.rotateY((float) rotation.y());
-        cubeMatrix.rotateX((float) rotation.x());
-        cubeMatrix.translate(
-            (float) -pivot.x() * MODEL_SCALE,
-            (float) -pivot.y() * MODEL_SCALE,
-            (float) -pivot.z() * MODEL_SCALE);
-
-        Matrix3f normalMatrix = new Matrix3f().set(cubeMatrix);
-
-        if (Math.abs(normalMatrix.determinant()) > NORMAL_EPSILON) normalMatrix.normal();
-        else normalMatrix.identity();
-
-        Vector3f normal = new Vector3f();
-        Vector4f position = new Vector4f();
-
-        // Opposite sides of a plane can have different art, or paint on just one side.
-        Matrix4f eye = null;
-        Matrix3f eyeNormals = null;
-        GeoVector size = cube.size();
-        if (view != null && (size.x() == 0 || size.y() == 0 || size.z() == 0)) {
-            eye = new Matrix4f(view).mul(cubeMatrix);
-            eyeNormals = new Matrix3f().set(eye);
-            if (Math.abs(eyeNormals.determinant()) > NORMAL_EPSILON) eyeNormals.normal();
-            else eyeNormals = null;
-        }
-        Vector3f facing = new Vector3f();
-        Vector4f corner = new Vector4f();
-
-        for (GeoQuad quad : cube.quads()) {
-            if (quad == null) continue;
-
-            GeoQuad reverse = null;
-            boolean flip = false;
-            if (eyeNormals != null) {
-                GeoVertex first = quad.vertices()[0];
-                facing.set(quad.normalX(), quad.normalY(), quad.normalZ());
-                eyeNormals.transform(facing);
-                corner.set(first.posX(), first.posY(), first.posZ(), 1);
-                eye.transform(corner);
-                // The camera sits at the eye-space origin
-                boolean away = facing.x * corner.x + facing.y * corner.y + facing.z * corner.z > 0;
-                if (cutout) {
-                    for (GeoQuad other : cube.quads()) {
-                        if (other != null && other != quad) {
-                            reverse = other;
-                            break;
-                        }
-                    }
-                }
-                if (away && (!cutout || reverse != null)) continue;
-                flip = away; // A single explicit UV face also shows from behind.
-            }
-
-            normal.set(quad.normalX(), quad.normalY(), quad.normalZ());
-            if (flip) normal.negate();
-            normalMatrix.transform(normal);
-            fixFlatCubeNormal(cube, normal);
-
-            if (normal.lengthSquared() > NORMAL_EPSILON) normal.normalize();
-
-            // Draw the reverse UVs underneath. Alpha testing leaves them visible only through holes in
-            // the front. Identical corner order and lighting keep both passes at exactly the same depth
-            // with the same triangulation, even when the tessellator splits quads. Never blend twice.
-            if (reverse != null) {
-                int start = matchingCorner(reverse, quad.vertices()[0]);
-                // Inflated planes have separated faces, so their corners do not coincide.
-                if (start >= 0) emit(reverse, start, cubeMatrix, normal, position, consumer, red, green, blue, alpha);
-            }
-            emit(quad, -1, cubeMatrix, normal, position, consumer, red, green, blue, alpha);
-        }
-    }
-
     private static int matchingCorner(GeoQuad quad, GeoVertex v) {
         GeoVertex[] vertices = quad.vertices();
         for (int i = 0; i < vertices.length; i++) {
@@ -272,30 +173,6 @@ public final class GeoModelRenderer {
             if (point.posX() == v.posX() && point.posY() == v.posY() && point.posZ() == v.posZ()) return i;
         }
         return -1;
-    }
-
-    private static void emit(GeoQuad quad, int reverseStart, Matrix4f matrix, Vector3f normal, Vector4f position,
-        GeoVertexConsumer consumer, float red, float green, float blue, float alpha) {
-        GeoVertex[] vertices = quad.vertices();
-        for (int i = 0; i < vertices.length; i++) {
-            // The opposite face winds backwards from its matching corner.
-            GeoVertex vertex = vertices[reverseStart < 0 ? i : (reverseStart - i) & 3];
-            position.set(vertex.posX(), vertex.posY(), vertex.posZ(), 1);
-            matrix.transform(position);
-            consumer.addVertex(
-                position.x,
-                position.y,
-                position.z,
-                vertex.texU(),
-                vertex.texV(),
-                normal.x,
-                normal.y,
-                normal.z,
-                red,
-                green,
-                blue,
-                alpha);
-        }
     }
 
     private static void fixFlatCubeNormal(GeoCube cube, Vector3f normal) {
@@ -306,5 +183,162 @@ public final class GeoModelRenderer {
         if (normal.y < 0 && (size.x() == 0 || size.z() == 0)) normal.y *= -1;
 
         if (normal.z < 0 && (size.x() == 0 || size.y() == 0)) normal.z *= -1;
+    }
+
+    /** One render call's inputs and scratch values. Not shared: models are also posed off the render thread. */
+    static final class Pass {
+
+        private final Matrix4f view;
+        private final boolean cutout;
+        private final Predicate<GeoBone> boneFilter;
+        private final GeoVertexConsumer consumer;
+        private final float red;
+        private final float green;
+        private final float blue;
+        private final float alpha;
+        /** One matrix per depth of the bone hierarchy. */
+        private final List<Matrix4f> boneMatrices = new ArrayList<>();
+        private final Matrix4f cubeMatrix = new Matrix4f();
+        private final Matrix3f normalMatrix = new Matrix3f();
+        private final Matrix4f eye = new Matrix4f();
+        private final Matrix3f eyeNormals = new Matrix3f();
+        private final Vector3f normal = new Vector3f();
+        private final Vector4f position = new Vector4f();
+        private final Vector3f facing = new Vector3f();
+        private final Vector4f corner = new Vector4f();
+
+        Pass(Matrix4f view, boolean cutout, Predicate<GeoBone> boneFilter, GeoVertexConsumer consumer, float red,
+            float green, float blue, float alpha) {
+            this.view = view;
+            this.cutout = cutout;
+            this.boneFilter = boneFilter;
+            this.consumer = consumer;
+            this.red = red;
+            this.green = green;
+            this.blue = blue;
+            this.alpha = alpha;
+        }
+
+        private void renderBone(GeoBone bone, ModelPose pose, Matrix4f parentMatrix, int depth) {
+            if (depth == boneMatrices.size()) boneMatrices.add(new Matrix4f());
+
+            BoneSnapshot snapshot = pose.get(bone);
+            Matrix4f boneMatrix = boneMatrices.get(depth)
+                .set(parentMatrix);
+
+            transformBone(boneMatrix, bone, snapshot);
+
+            if (boneFilter.test(bone) && !snapshot.isHidden() && bone instanceof CuboidGeoBone) {
+                for (GeoCube cube : ((CuboidGeoBone) bone).cubes()) {
+                    renderCube(cube, boneMatrix);
+                }
+            }
+
+            if (!snapshot.areChildrenHidden()) {
+                for (GeoBone child : bone.children()) {
+                    renderBone(child, pose, boneMatrix, depth + 1);
+                }
+            }
+        }
+
+        void renderCube(GeoCube cube, Matrix4f boneMatrix) {
+            GeoVector pivot = cube.pivot();
+            GeoVector rotation = cube.rotation();
+
+            cubeMatrix.set(boneMatrix);
+            if (rotation.x() != 0 || rotation.y() != 0 || rotation.z() != 0) cubeMatrix
+                .translate(
+                    (float) pivot.x() * MODEL_SCALE,
+                    (float) pivot.y() * MODEL_SCALE,
+                    (float) pivot.z() * MODEL_SCALE)
+                .rotateZ((float) rotation.z())
+                .rotateY((float) rotation.y())
+                .rotateX((float) rotation.x())
+                .translate(
+                    (float) -pivot.x() * MODEL_SCALE,
+                    (float) -pivot.y() * MODEL_SCALE,
+                    (float) -pivot.z() * MODEL_SCALE);
+
+            normalMatrix.set(cubeMatrix);
+
+            if (Math.abs(normalMatrix.determinant()) > NORMAL_EPSILON) normalMatrix.normal();
+            else normalMatrix.identity();
+
+            // Opposite sides of a plane can have different art, or paint on just one side.
+            boolean oneSided = false;
+            GeoVector size = cube.size();
+            if (view != null && (size.x() == 0 || size.y() == 0 || size.z() == 0)) {
+                view.mul(cubeMatrix, eye);
+                eyeNormals.set(eye);
+                oneSided = Math.abs(eyeNormals.determinant()) > NORMAL_EPSILON;
+                if (oneSided) eyeNormals.normal();
+            }
+
+            for (GeoQuad quad : cube.quads()) {
+                if (quad == null) continue;
+
+                GeoQuad reverse = null;
+                boolean flip = false;
+                if (oneSided) {
+                    GeoVertex first = quad.vertices()[0];
+                    facing.set(quad.normalX(), quad.normalY(), quad.normalZ());
+                    eyeNormals.transform(facing);
+                    corner.set(first.posX(), first.posY(), first.posZ(), 1);
+                    eye.transform(corner);
+                    // The camera sits at the eye-space origin
+                    boolean away = facing.x * corner.x + facing.y * corner.y + facing.z * corner.z > 0;
+                    if (cutout) {
+                        for (GeoQuad other : cube.quads()) {
+                            if (other != null && other != quad) {
+                                reverse = other;
+                                break;
+                            }
+                        }
+                    }
+                    if (away && (!cutout || reverse != null)) continue;
+                    flip = away; // A single explicit UV face also shows from behind.
+                }
+
+                normal.set(quad.normalX(), quad.normalY(), quad.normalZ());
+                if (flip) normal.negate();
+                normalMatrix.transform(normal);
+                fixFlatCubeNormal(cube, normal);
+
+                if (normal.lengthSquared() > NORMAL_EPSILON) normal.normalize();
+
+                // Draw the reverse UVs underneath. Alpha testing leaves them visible only through holes in
+                // the front. Identical corner order and lighting keep both passes at exactly the same depth
+                // with the same triangulation, even when the tessellator splits quads. Never blend twice.
+                if (reverse != null) {
+                    int start = matchingCorner(reverse, quad.vertices()[0]);
+                    // Inflated planes have separated faces, so their corners do not coincide.
+                    if (start >= 0) emit(reverse, start);
+                }
+                emit(quad, -1);
+            }
+        }
+
+        private void emit(GeoQuad quad, int reverseStart) {
+            GeoVertex[] vertices = quad.vertices();
+            for (int i = 0; i < vertices.length; i++) {
+                // The opposite face winds backwards from its matching corner.
+                GeoVertex vertex = vertices[reverseStart < 0 ? i : (reverseStart - i) & 3];
+                position.set(vertex.posX(), vertex.posY(), vertex.posZ(), 1);
+                cubeMatrix.transform(position);
+                consumer.addVertex(
+                    position.x,
+                    position.y,
+                    position.z,
+                    vertex.texU(),
+                    vertex.texV(),
+                    normal.x,
+                    normal.y,
+                    normal.z,
+                    red,
+                    green,
+                    blue,
+                    alpha);
+            }
+        }
     }
 }

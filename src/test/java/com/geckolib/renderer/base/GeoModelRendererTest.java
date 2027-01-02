@@ -171,17 +171,37 @@ public class GeoModelRendererTest {
 
     private static List<float[]> draw(GeoCube cube, Matrix4f view, boolean cutout) {
         List<float[]> vertices = new ArrayList<>();
-        GeoModelRenderer.renderCube(
-            cube,
-            new Matrix4f(),
+        new GeoModelRenderer.Pass(
             view,
             cutout,
+            bone -> true,
             (x, y, z, u, v, nx, ny, nz, r, g, b, a) -> vertices.add(new float[] { x, y, z, nx, ny, nz, u, v }),
             1,
             1,
             1,
-            1);
+            1).renderCube(cube, new Matrix4f());
         return vertices;
+    }
+
+    @Test
+    public void copiedPoseKeepsTransformsWhenTheOriginalChanges() {
+        BakedGeoModel model = createTransformHierarchy();
+        ModelPose pose = ModelPose.create(model);
+        ModelPose copy = pose.copy();
+
+        pose.get("root")
+            .get()
+            .setTranslation(2, 0, 0)
+            .setAdditionalRotation(0, 1, 0, 1);
+
+        assertEquals(locatorPosition(model, ModelPose.create(model)), locatorPosition(model, copy));
+    }
+
+    private static Vector3f locatorPosition(BakedGeoModel model, ModelPose pose) {
+        return GeoModelRenderer.captureTransforms(model, pose)
+            .getLocator("hand")
+            .get()
+            .modelSpacePosition();
     }
 
     @Test
